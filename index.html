@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Polit-Kompass Quiz</title>
+<style>
+  :root {
+    --fdp-yellow: #FFED00;
+    --julis-magenta: #E5007D;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family: 'Segoe UI', sans-serif; background: var(--fdp-yellow); color:#111; padding:1rem; min-height:100vh; display:flex; align-items:center;}
+  #quiz-wrap{max-width:650px; margin:0 auto; padding:2rem; background:#fff; border-radius:20px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); width:100%; border-top: 10px solid var(--julis-magenta);}
+  .header-tag{font-size:12px; color: var(--julis-magenta); font-weight:900; text-transform:uppercase; margin-bottom:5px;}
+  .header-title{font-size:22px; font-weight:900; margin-bottom:1.5rem;}
+  #progress-bar-wrap{height:6px; background:#eee; border-radius:3px; margin-bottom:2rem; overflow:hidden}
+  #progress-bar{height:100%; background: var(--julis-magenta); width:0%; transition:width 0.3s}
+  .q-text{font-size:18px; font-weight:700; margin-bottom:20px; line-height:1.4}
+  .opt-list{display:flex; flex-direction:column; gap:10px}
+  .opt{padding:14px 18px; border:2px solid #eee; border-radius:12px; cursor:pointer; font-size:15px; font-weight:600; transition:0.2s;}
+  /* Feedback */
+  .opt.selected { background: var(--julis-magenta) !important; border-color: var(--julis-magenta) !important; color: #fff !important; }
+  .opt.disabled { pointer-events: none; }
+  #result-block{display:none; text-align:center}
+  .type-badge { background: var(--julis-magenta); color: #fff; padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+  .type-title { font-size: 32px; font-weight: 900; margin: 15px 0; color: #111; }
+  .type-desc { font-size: 16px; line-height: 1.6; color: #555; margin-bottom: 2rem; }
+  #retry-btn { padding:12px 30px; border:2px solid var(--julis-magenta); background:none; color:var(--julis-magenta); border-radius:50px; cursor:pointer; font-weight:bold; }
+</style>
+</head>
+<body>
+
+<div id="quiz-wrap">
+  <div class="header-tag">Politisches Profiling</div>
+  <div class="header-title">Welcher Typ bist du wirklich?</div>
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+  <div id="quiz-content">
+    <div id="questions-area"></div>
+  </div>
+  <div id="result-block">
+    <span class="type-badge">Dein Ergebnis</span>
+    <div class="type-title" id="res-type"></div>
+    <p class="type-desc" id="res-desc"></p>
+    <button id="retry-btn" onclick="location.reload()">Neu starten</button>
+  </div>
+</div>
+
+<script>
+// Scoring-System: lib (Liberal), soc (Sozialistisch/Links), con (Konservativ), grn (Grün)
+const questions = [
+  {q: "Steuern auf hohe Vermögen sollten drastisch erhöht werden.", cat: "soc"},
+  {q: "Der Staat sollte sich aus der Wirtschaft weitgehend heraushalten.", cat: "lib"},
+  {q: "Traditionelle Werte und die Familie bilden das Fundament der Gesellschaft.", cat: "con"},
+  {q: "Ein generelles Tempolimit auf Autobahnen ist notwendig für den Klimaschutz.", cat: "grn"},
+  {q: "Cannabis sollte vollständig legalisiert werden.", cat: "lib"},
+  {q: "Staatliche Überwachung (z.B. Kameras) sorgt für notwendige Sicherheit.", cat: "con"},
+  {q: "Mietpreise sollten gesetzlich gedeckelt werden.", cat: "soc"},
+  {q: "Klimaschutz funktioniert am besten über Innovation und Marktpreise (CO2-Zertifikate).", cat: "lib"},
+  {q: "Wir brauchen mehr staatliche Verbote für umweltschädliches Verhalten.", cat: "grn"},
+  {q: "Die Schuldenbremse im Grundgesetz muss unbedingt erhalten bleiben.", cat: "lib"},
+  {q: "Deutschland sollte wieder mehr auf Kernkraft setzen.", cat: "con"},
+  {q: "Das Gendern in Behörden und Schulen sollte gefördert werden.", cat: "soc"},
+  {q: "Die Bundeswehr sollte deutlich stärker finanziert werden.", cat: "con"},
+  {q: "Bürgergeld sollte ohne Sanktionen ausgezahlt werden.", cat: "soc"},
+  {q: "Privatbesitz an Wohnraum sollte eingeschränkt werden.", cat: "soc"},
+  {q: "Technologieoffenheit ist wichtiger als das Verbot von Verbrennermotoren.", cat: "lib"},
+  {q: "Tierversuche für Kosmetik sollten weltweit verboten werden.", cat: "grn"},
+  {q: "Einwanderung sollte strenger nach dem Nutzen für den Arbeitsmarkt kontrolliert werden.", cat: "con"},
+  {q: "Bildung sollte durch Wettbewerb (Privatschulen, Gutscheine) verbessert werden.", cat: "lib"},
+  {q: "Flugreisen sollten durch hohe Steuern deutlich teurer werden.", cat: "grn"}
+];
+
+let currentIdx = 0;
+let scores = { lib: 0, soc: 0, con: 0, grn: 0 };
+
+function render() {
+  const q = questions[currentIdx];
+  const qArea = document.getElementById('questions-area');
+  let html = `<div class="q-text">${q.q}</div><div class="opt-list">`;
+  const options = [
+    {t: "Stimme voll zu", v: 2},
+    {t: "Stimme eher zu", v: 1},
+    {t: "Neutral", v: 0},
+    {t: "Lehne eher ab", v: -1},
+    {t: "Lehne voll ab", v: -2}
+  ];
+  options.forEach((o, i) => {
+    html += `<div class="opt" onclick="process(${i}, this)">${o.t}</div>`;
+  });
+  qArea.innerHTML = html;
+  document.getElementById('progress-bar').style.width = `${(currentIdx / questions.length) * 100}%`;
+}
+
+window.process = (i, el) => {
+  const vals = [2, 1, 0, -1, -2];
+  scores[questions[currentIdx].cat] += vals[i];
+  
+  el.classList.add('selected');
+  document.querySelectorAll('.opt').forEach(o => o.classList.add('disabled'));
+
+  setTimeout(() => {
+    currentIdx++;
+    if(currentIdx < questions.length) render();
+    else showResult();
+  }, 300);
+}
+
+function showResult() {
+  document.getElementById('quiz-content').style.display = 'none';
+  document.getElementById('result-block').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '100%';
+
+  // Find max category
+  const sorted = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+  const top = sorted[0][0];
+
+  const resTitle = document.getElementById('res-type');
+  const resDesc = document.getElementById('res-desc');
+
+  const types = {
+    lib: ["Der Liberale", "Dein Fokus liegt auf Freiheit, Eigenverantwortung und einem schlanken Staat. Du vertraust dem Markt mehr als Politikern."],
+    soc: ["Der Sozialist / Linke", "Soziale Gerechtigkeit und staatliche Umverteilung sind dir wichtig. Du willst starke Arbeitnehmerrechte und staatliche Kontrolle."],
+    con: ["Der Konservative", "Sicherheit, Ordnung und Tradition stehen bei dir oben. Du schätzt bewährte Institutionen und eine starke Verteidigung."],
+    grn: ["Der Grüne Idealist", "Klimaschutz und Ökologie haben für dich Vorrang, auch wenn dafür staatliche Eingriffe und Verbote nötig sind."]
+  };
+
+  resTitle.innerText = types[top][0];
+  resDesc.innerText = types[top][1];
+}
+
+render();
+</script>
+</body>
+</html>
